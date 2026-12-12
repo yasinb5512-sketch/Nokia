@@ -20,76 +20,76 @@ jobs:
           java-version: '8'
 
       - name: Klasorleri hazirla
-        run: mkdir -p lib stubs/javax/microedition/midlet stubs/javax/microedition/lcdui build/classes dist
+        run: |
+          mkdir -p lib stubs/javax/microedition/midlet stubs/javax/microedition/lcdui build/classes dist
 
       - name: J2ME stub siniflarini olustur
         run: |
+          python3 - << 'PY'
+          import os
+
+          files = {
+              "stubs/javax/microedition/midlet/MIDlet.java": """package javax.microedition.midlet;
+          public abstract class MIDlet {
+              protected MIDlet() {}
+              protected abstract void startApp() throws MIDletStateChangeException;
+              protected abstract void pauseApp();
+              protected abstract void destroyApp(boolean unconditional) throws MIDletStateChangeException;
+              public final void notifyDestroyed() {}
+              public final void notifyPaused() {}
+          }
+          """,
+              "stubs/javax/microedition/midlet/MIDletStateChangeException.java": """package javax.microedition.midlet;
+          public class MIDletStateChangeException extends Exception {
+              public MIDletStateChangeException() {}
+              public MIDletStateChangeException(String s) { super(s); }
+          }
+          """,
+              "stubs/javax/microedition/lcdui/Displayable.java": """package javax.microedition.lcdui;
+          public abstract class Displayable {
+              public int getWidth() { return 240; }
+              public int getHeight() { return 320; }
+          }
+          """,
+              "stubs/javax/microedition/lcdui/Display.java": """package javax.microedition.lcdui;
+          import javax.microedition.midlet.MIDlet;
+          public class Display {
+              private static Display instance = new Display();
+              public static Display getDisplay(MIDlet m) { return instance; }
+              public void setCurrent(Displayable d) {}
+          }
+          """,
+              "stubs/javax/microedition/lcdui/Graphics.java": """package javax.microedition.lcdui;
+          public class Graphics {
+              public static final int TOP = 16;
+              public static final int LEFT = 4;
+              public static final int HCENTER = 1;
+              public void setColor(int red, int green, int blue) {}
+              public void setColor(int rgb) {}
+              public void fillRect(int x, int y, int width, int height) {}
+              public void drawString(String str, int x, int y, int anchor) {}
+          }
+          """,
+              "stubs/javax/microedition/lcdui/Canvas.java": """package javax.microedition.lcdui;
+          public abstract class Canvas extends Displayable {
+              public static final int FIRE = 8;
+              public static final int KEY_NUM5 = 53;
+              public void setFullScreenMode(boolean mode) {}
+              public int getGameAction(int keyCode) { return FIRE; }
+              public final void repaint() {}
+              public final void serviceRepaints() {}
+              protected void keyPressed(int keyCode) {}
+              protected abstract void paint(Graphics g);
+          }
+          """
+          }
+
+          for path, content in files.items():
+              with open(path, "w", encoding="utf-8") as f:
+                  f.write("\n".join(line.lstrip() for line in content.strip().splitlines()) + "\n")
+          PY
+
           if [ ! -f "lib/cldcapi11.jar" ] || [ ! -f "lib/midpapi20.jar" ]; then
-            cat << 'EOF' > stubs/javax/microedition/midlet/MIDlet.java
-            package javax.microedition.midlet;
-            public abstract class MIDlet {
-                protected MIDlet() {}
-                protected abstract void startApp() throws MIDletStateChangeException;
-                protected abstract void pauseApp();
-                protected abstract void destroyApp(boolean unconditional) throws MIDletStateChangeException;
-                public final void notifyDestroyed() {}
-                public final void notifyPaused() {}
-            }
-            EOF
-
-            cat << 'EOF' > stubs/javax/microedition/midlet/MIDletStateChangeException.java
-            package javax.microedition.midlet;
-            public class MIDletStateChangeException extends Exception {
-                public MIDletStateChangeException() {}
-                public MIDletStateChangeException(String s) { super(s); }
-            }
-            EOF
-
-            cat << 'EOF' > stubs/javax/microedition/lcdui/Displayable.java
-            package javax.microedition.lcdui;
-            public abstract class Displayable {
-                public int getWidth() { return 240; }
-                public int getHeight() { return 320; }
-            }
-            EOF
-
-            cat << 'EOF' > stubs/javax/microedition/lcdui/Display.java
-            package javax.microedition.lcdui;
-            import javax.microedition.midlet.MIDlet;
-            public class Display {
-                private static Display instance = new Display();
-                public static Display getDisplay(MIDlet m) { return instance; }
-                public void setCurrent(Displayable d) {}
-            }
-            EOF
-
-            cat << 'EOF' > stubs/javax/microedition/lcdui/Graphics.java
-            package javax.microedition.lcdui;
-            public class Graphics {
-                public static final int TOP = 16;
-                public static final int LEFT = 4;
-                public static final int HCENTER = 1;
-                public void setColor(int red, int green, int blue) {}
-                public void setColor(int rgb) {}
-                public void fillRect(int x, int y, int width, int height) {}
-                public void drawString(String str, int x, int y, int anchor) {}
-            }
-            EOF
-
-            cat << 'EOF' > stubs/javax/microedition/lcdui/Canvas.java
-            package javax.microedition.lcdui;
-            public abstract class Canvas extends Displayable {
-                public static final int FIRE = 8;
-                public static final int KEY_NUM5 = 53;
-                public void setFullScreenMode(boolean mode) {}
-                public int getGameAction(int keyCode) { return FIRE; }
-                public final void repaint() {}
-                public final void serviceRepaints() {}
-                protected void keyPressed(int keyCode) {}
-                protected abstract void paint(Graphics g);
-            }
-            EOF
-
             javac -source 1.6 -target 1.6 -d build/classes $(find stubs -name "*.java")
             jar cf lib/j2me-stubs.jar -C build/classes .
             rm -rf build/classes/*
@@ -106,18 +106,23 @@ jobs:
 
       - name: KusOyunu.jar paketle
         run: |
-          cat << 'EOF' > build/MANIFEST.MF
-          Manifest-Version: 1.0
+          python3 - << 'PY'
+          manifest = """Manifest-Version: 1.0
           MIDlet-1: Kus Oyunu,,KusOyunu
           MIDlet-Name: Kus Oyunu
           MIDlet-Vendor: Yerel Gelistirici
           MIDlet-Version: 1.0.0
           MicroEdition-Configuration: CLDC-1.1
           MicroEdition-Profile: MIDP-2.0
-          EOF
+          """
+          with open("build/MANIFEST.MF", "w", encoding="utf-8") as f:
+              f.write("\n".join(line.lstrip() for line in manifest.strip().splitlines()) + "\n")
+          PY
 
           jar cfm dist/KusOyunu.jar build/MANIFEST.MF -C build/classes .
-          cp KusOyunu.jad dist/KusOyunu.jad
+          if [ -f "KusOyunu.jad" ]; then
+            cp KusOyunu.jad dist/KusOyunu.jad
+          fi
 
       - name: Artifact yukle
         uses: actions/upload-artifact@v4
