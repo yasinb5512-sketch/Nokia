@@ -21,13 +21,23 @@ jobs:
 
       - name: Klasorleri hazirla
         run: |
+          rm -rf stubs build dist
           mkdir -p lib stubs/javax/microedition/midlet stubs/javax/microedition/lcdui build/classes dist
 
       - name: J2ME stub siniflarini olustur
         run: |
           python3 - << 'PY'
-          files = {
-              "stubs/javax/microedition/midlet/MIDlet.java": """package javax.microedition.midlet;
+          import os
+
+          def write_java(rel_path, code):
+              full_path = os.path.join("stubs", rel_path)
+              os.makedirs(os.path.dirname(full_path), exist_ok=True)
+              lines = [line.strip() for line in code.strip().splitlines()]
+              with open(full_path, "w", encoding="utf-8") as f:
+                  f.write("\n".join(lines) + "\n")
+
+          write_java("javax/microedition/midlet/MIDlet.java", '''
+          package javax.microedition.midlet;
           public abstract class MIDlet {
               protected MIDlet() {}
               protected abstract void startApp() throws MIDletStateChangeException;
@@ -36,28 +46,36 @@ jobs:
               public final void notifyDestroyed() {}
               public final void notifyPaused() {}
           }
-          """,
-              "stubs/javax/microedition/midlet/MIDletStateChangeException.java": """package javax.microedition.midlet;
+          ''')
+
+          write_java("javax/microedition/midlet/MIDletStateChangeException.java", '''
+          package javax.microedition.midlet;
           public class MIDletStateChangeException extends Exception {
               public MIDletStateChangeException() {}
               public MIDletStateChangeException(String s) { super(s); }
           }
-          """,
-              "stubs/javax/microedition/lcdui/Displayable.java": """package javax.microedition.lcdui;
+          ''')
+
+          write_java("javax/microedition/lcdui/Displayable.java", '''
+          package javax.microedition.lcdui;
           public abstract class Displayable {
               public int getWidth() { return 240; }
               public int getHeight() { return 320; }
           }
-          """,
-              "stubs/javax/microedition/lcdui/Display.java": """package javax.microedition.lcdui;
+          ''')
+
+          write_java("javax/microedition/lcdui/Display.java", '''
+          package javax.microedition.lcdui;
           import javax.microedition.midlet.MIDlet;
           public class Display {
               private static Display instance = new Display();
               public static Display getDisplay(MIDlet m) { return instance; }
               public void setCurrent(Displayable d) {}
           }
-          """,
-              "stubs/javax/microedition/lcdui/Graphics.java": """package javax.microedition.lcdui;
+          ''')
+
+          write_java("javax/microedition/lcdui/Graphics.java", '''
+          package javax.microedition.lcdui;
           public class Graphics {
               public static final int TOP = 16;
               public static final int LEFT = 4;
@@ -67,8 +85,10 @@ jobs:
               public void fillRect(int x, int y, int width, int height) {}
               public void drawString(String str, int x, int y, int anchor) {}
           }
-          """,
-              "stubs/javax/microedition/lcdui/Canvas.java": """package javax.microedition.lcdui;
+          ''')
+
+          write_java("javax/microedition/lcdui/Canvas.java", '''
+          package javax.microedition.lcdui;
           public abstract class Canvas extends Displayable {
               public static final int FIRE = 8;
               public static final int KEY_NUM5 = 53;
@@ -79,12 +99,7 @@ jobs:
               protected void keyPressed(int keyCode) {}
               protected abstract void paint(Graphics g);
           }
-          """
-          }
-
-          for path, content in files.items():
-              with open(path, "w", encoding="utf-8") as f:
-                  f.write("\n".join(line.lstrip() for line in content.strip().splitlines()) + "\n")
+          ''')
           PY
 
           if [ ! -f "lib/cldcapi11.jar" ] || [ ! -f "lib/midpapi20.jar" ]; then
@@ -93,7 +108,7 @@ jobs:
             rm -rf build/classes/*
           fi
 
-      - name: KusOyunu.java derle
+      - name: KusOyunu.java derle ve surumu dogrula
         run: |
           if [ -f "lib/cldcapi11.jar" ] && [ -f "lib/midpapi20.jar" ]; then
             CP="lib/cldcapi11.jar:lib/midpapi20.jar"
@@ -101,20 +116,22 @@ jobs:
             CP="lib/j2me-stubs.jar"
           fi
           javac -source 1.5 -target 1.5 -cp "$CP" -d build/classes src/KusOyunu.java
+          javap -verbose -cp build/classes KusOyunu | grep -E "major version|minor version"
 
       - name: KusOyunu.jar paketle
         run: |
           python3 - << 'PY'
-          manifest = """Manifest-Version: 1.0
-          MIDlet-1: Kus Oyunu,,KusOyunu
-          MIDlet-Name: Kus Oyunu
-          MIDlet-Vendor: Yerel Gelistirici
-          MIDlet-Version: 1.0.0
-          MicroEdition-Configuration: CLDC-1.1
-          MicroEdition-Profile: MIDP-2.0
-          """
+          lines = [
+              "Manifest-Version: 1.0",
+              "MIDlet-1: Kus Oyunu,,KusOyunu",
+              "MIDlet-Name: Kus Oyunu",
+              "MIDlet-Vendor: Yerel Gelistirici",
+              "MIDlet-Version: 1.0.0",
+              "MicroEdition-Configuration: CLDC-1.1",
+              "MicroEdition-Profile: MIDP-2.0",
+          ]
           with open("build/MANIFEST.MF", "w", encoding="utf-8") as f:
-              f.write("\n".join(line.lstrip() for line in manifest.strip().splitlines()) + "\n")
+              f.write("\n".join(lines) + "\n")
           PY
 
           jar cfm dist/KusOyunu.jar build/MANIFEST.MF -C build/classes .
