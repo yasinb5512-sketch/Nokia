@@ -26,8 +26,6 @@ jobs:
       - name: J2ME stub siniflarini olustur
         run: |
           python3 - << 'PY'
-          import os
-
           files = {
               "stubs/javax/microedition/midlet/MIDlet.java": """package javax.microedition.midlet;
           public abstract class MIDlet {
@@ -90,7 +88,7 @@ jobs:
           PY
 
           if [ ! -f "lib/cldcapi11.jar" ] || [ ! -f "lib/midpapi20.jar" ]; then
-            javac -source 1.6 -target 1.6 -d build/classes $(find stubs -name "*.java")
+            javac -source 1.5 -target 1.5 -d build/classes $(find stubs -name "*.java")
             jar cf lib/j2me-stubs.jar -C build/classes .
             rm -rf build/classes/*
           fi
@@ -102,7 +100,7 @@ jobs:
           else
             CP="lib/j2me-stubs.jar"
           fi
-          javac -source 1.6 -target 1.6 -cp "$CP" -d build/classes src/KusOyunu.java
+          javac -source 1.5 -target 1.5 -cp "$CP" -d build/classes src/KusOyunu.java
 
       - name: KusOyunu.jar paketle
         run: |
