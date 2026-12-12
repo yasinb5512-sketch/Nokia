@@ -22,7 +22,7 @@ jobs:
       - name: Klasorleri hazirla
         run: mkdir -p lib stubs/javax/microedition/midlet stubs/javax/microedition/lcdui build/classes dist
 
-      - name: J2ME stub siniflarini kontrol et veya olustur
+      - name: J2ME stub siniflarini olustur
         run: |
           if [ ! -f "lib/cldcapi11.jar" ] || [ ! -f "lib/midpapi20.jar" ]; then
             cat << 'EOF' > stubs/javax/microedition/midlet/MIDlet.java
@@ -90,7 +90,7 @@ jobs:
             }
             EOF
 
-            javac -source 1.3 -target 1.3 -d build/classes $(find stubs -name "*.java")
+            javac -source 1.6 -target 1.6 -d build/classes $(find stubs -name "*.java")
             jar cf lib/j2me-stubs.jar -C build/classes .
             rm -rf build/classes/*
           fi
@@ -102,7 +102,7 @@ jobs:
           else
             CP="lib/j2me-stubs.jar"
           fi
-          javac -source 1.3 -target 1.3 -classpath "$CP" -d build/classes src/KusOyunu.java
+          javac -source 1.6 -target 1.6 -cp "$CP" -d build/classes src/KusOyunu.java
 
       - name: KusOyunu.jar paketle
         run: |
