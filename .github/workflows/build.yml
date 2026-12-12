@@ -1,0 +1,76 @@
+name: Build Nokia 6303 J2ME Game
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Depoyu cek
+        uses: actions/checkout@v4
+
+      - name: JDK 8 kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '8'
+
+      - name: Klasorleri hazirla
+        run: mkdir -p lib build/classes build/preverified dist
+
+      - name: WTK stub kutuphanelerini kontrol et veya indir
+        run: |
+          if [ ! -f "lib/cldcapi11.jar" ] || [ ! -f "lib/midpapi20.jar" ]; then
+            echo "WTK kutuphaneleri lib/ icinde bulunamadi, alternatif stub indiriliyor..."
+            wget -q "https://repo1.maven.org/maven2/net/sourceforge/retroweaver/retroweaver-rt/2.0.7/retroweaver-rt-2.0.7.jar" -O lib/stub.jar || true
+          fi
+
+      - name: Java kodunu derle (CLDC 1.1 / MIDP 2.0)
+        run: |
+          if [ -f "lib/cldcapi11.jar" ] && [ -f "lib/midpapi20.jar" ]; then
+            BOOT_CP="lib/cldcapi11.jar:lib/midpapi20.jar"
+          else
+            BOOT_CP="lib/stub.jar"
+          fi
+          javac -source 1.3 -target 1.3 -bootclasspath "$BOOT_CP" -d build/classes src/KusOyunu.java
+
+      - name: Preverify islemi
+        run: |
+          PREVERIFY_BIN=$(find / -name "preverify" 2>/dev/null | head -n 1 || true)
+          if [ -n "$PREVERIFY_BIN" ]; then
+            if [ -f "lib/cldcapi11.jar" ] && [ -f "lib/midpapi20.jar" ]; then
+              "$PREVERIFY_BIN" -classpath "lib/cldcapi11.jar:lib/midpapi20.jar" -d build/preverified build/classes
+            else
+              "$PREVERIFY_BIN" -classpath "lib/stub.jar" -d build/preverified build/classes
+            fi
+            cp -r build/preverified/* dist/
+          else
+            cp -r build/classes/* dist/
+          fi
+
+      - name: MANIFEST.MF ve KusOyunu.jar olustur
+        run: |
+          cat << 'EOF' > build/MANIFEST.MF
+          Manifest-Version: 1.0
+          MIDlet-1: Kus Oyunu,,KusOyunu
+          MIDlet-Name: Kus Oyunu
+          MIDlet-Vendor: Yerel Gelistirici
+          MIDlet-Version: 1.0.0
+          MicroEdition-Configuration: CLDC-1.1
+          MicroEdition-Profile: MIDP-2.0
+          EOF
+
+          jar cfm build/KusOyunu.jar build/MANIFEST.MF -C dist .
+          rm -rf dist/*
+          mv build/KusOyunu.jar dist/KusOyunu.jar
+          cp KusOyunu.jad dist/KusOyunu.jad
+
+      - name: JAR ve JAD dosyalarini Artifact olarak yukle
+        uses: actions/upload-artifact@v4
+        with:
+          name: nokia-6303-kus-oyunu
+          path: dist/*
